@@ -1,12 +1,12 @@
-"""Tilawah Tracker — walking skeleton (designed shell).
+"""Tilawah Tracker — Flask app.
 
-The pages already match the target design; the logic (auth, database, real
-calculations) gets implemented over the coming episodes. For now all data is
-hardcoded, and the forms (update last stop, login, register) are
-non-functional stubs.
+The pages show the target design. The data is still hardcoded, and the forms
+(update last stop, login, register) don't work yet: each one is built when its
+feature is agreed.
 """
 
 from flask import Flask, render_template, redirect, url_for, request
+from werkzeug.wrappers import Response
 
 app = Flask(__name__)
 
@@ -44,12 +44,12 @@ KHATMAS = [
 ]
 
 
-def _percent():
+def _percent() -> int:
     return round(PROGRESS["current_page"] / PROGRESS["total_pages"] * 100)
 
 
 @app.route("/")
-def home():
+def home() -> str:
     """Today: the progress card, last stop, and the update form."""
     return render_template(
         "index.html",
@@ -58,7 +58,7 @@ def home():
 
 
 @app.route("/progress")
-def progress():
+def progress() -> str:
     """This cycle: progress, pace, and the goal check."""
     target_per_day = round(PROGRESS["total_pages"] / TARGET["days_per_khatma"])
     on_track = PACE["pages_per_day"] >= target_per_day
@@ -73,7 +73,7 @@ def progress():
 
 
 @app.route("/khatmas")
-def khatmas():
+def khatmas() -> str:
     """Dashboard: total khatmas and the khatma history."""
     return render_template(
         "khatmas.html",
@@ -82,22 +82,22 @@ def khatmas():
 
 
 @app.route("/update", methods=["POST"])
-def update():
-    """Non-functional stub — the new last stop isn't saved yet."""
+def update() -> Response:
+    """Not built yet — the new last stop isn't saved yet."""
     return redirect(url_for("home"))
 
 
 @app.route("/login", methods=["GET", "POST"])
-def login():
-    """Non-functional stub — no one is actually authenticated yet."""
+def login() -> str | Response:
+    """Not built yet — no one is actually authenticated yet."""
     if request.method == "POST":
         return redirect(url_for("home"))
     return render_template("login.html")
 
 
 @app.route("/register", methods=["GET", "POST"])
-def register():
-    """Non-functional stub — no account is actually created yet."""
+def register() -> str | Response:
+    """Not built yet — no account is actually created yet."""
     if request.method == "POST":
         return redirect(url_for("home"))
     return render_template("register.html")

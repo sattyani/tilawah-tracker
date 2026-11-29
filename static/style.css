@@ -1,4 +1,4 @@
-/* Tilawah Tracker — design system (matches the Episode 1 progress card).
+/* Tilawah Tracker — design system.
    Cards, navy + amber, serif numbers, soft shadows. */
 
 :root {
@@ -153,3 +153,10 @@ form input:focus { outline: none; border-color: var(--amber);
 
 .brand-center { text-align: center; color: var(--navy); font-weight: 700;
   font-size: 18px; margin-bottom: 20px; letter-spacing: .01em; }
+
+/* Spacing after a section label (was inline style= in the templates) */
+.eyebrow + .tiles   { margin-top: 14px; }
+.eyebrow + .log     { margin-top: 12px; }
+.eyebrow + .subline { margin-top: 10px; }
+.goal-line { margin: 0; }
+label .optional { font-weight: 400; }

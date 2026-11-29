@@ -11,7 +11,8 @@ Each feature's requirements are agreed before any code is written.
 - All database code lives in `db.py` — never inside a route.
 - `tilawah.db` is created by `db.py`. It's in `.gitignore`: never commit it or edit it by hand.
 - Every page is a template that extends `templates/base.html`.
-- All styles live in `static/style.css` — never inline `<style>` tags.
+- All styles live in `static/style.css` — no `<style>` tags and no `style=` attributes. The one
+  exception: a value computed in Python, like the progress bar's width.
 - Tests live in `tests/`, one `test_<feature>.py` per feature.
 
 ## Code style

@@ -1,7 +1,7 @@
 [project]
 name = "tilawah-tracker"
 version = "0.1.0"
-description = "Tilawah Tracker — a private Quran reading-progress tracker (walking skeleton)."
+description = "Tilawah Tracker — track daily Quran reading through the 604-page Madinah Mushaf."
 requires-python = ">=3.10"
 dependencies = [
     "flask>=3.0",
