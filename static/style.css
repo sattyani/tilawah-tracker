@@ -160,3 +160,14 @@ form input:focus { outline: none; border-color: var(--amber);
 .eyebrow + .subline { margin-top: 10px; }
 .goal-line { margin: 0; }
 label .optional { font-weight: 400; }
+
+/* Logout is a POST form in the nav, styled like the other nav links */
+.logout-form { margin: 0; }
+.link-button { background: none; border: 0; border-bottom: 2px solid transparent;
+  font: inherit; font-size: 15px; cursor: pointer; }
+
+/* Form error list (login / register) */
+.form-errors { list-style: none; margin: 0 0 16px; padding: 10px 14px;
+  background: #fdecea; border: 1px solid #f5c2bd; border-radius: 10px;
+  color: #a1281c; font-size: 14px; }
+.form-errors li + li { margin-top: 4px; }

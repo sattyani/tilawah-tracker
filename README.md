@@ -25,18 +25,26 @@ feature by feature, not listed here up front.
 
 ## Current state
 
-A designed app shell: the pages show the target design, but the data is
-hardcoded and the forms don't work yet.
+You can register, log in and log out, and the reading pages are only visible
+once you're logged in. The reading data (progress, pace, khatmas) is still
+hardcoded, and the "record today's reading" form doesn't save yet.
 
 ## Run it
 
 You'll need [uv](https://docs.astral.sh/uv/) installed.
 
 ```bash
-uv sync                 # create the environment + install Flask
-uv run python app.py    # start the app
+uv sync                                                    # create the environment + install Flask
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+uv run python app.py                                       # start the app
 ```
 
 Then open **http://localhost:5001**. Press `Ctrl + C` to stop it.
+
+`SECRET_KEY` signs the login cookie. If it isn't set, the app makes up a
+random one at startup, so everyone is logged out whenever it restarts. The
+database (`tilawah.db`) is created automatically on first start.
+
+Run the tests with `uv run pytest`.
 
 — TechSpire · @techspire-sa
