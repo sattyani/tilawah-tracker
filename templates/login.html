@@ -5,13 +5,18 @@
 {% block content %}
   <section class="card">
     <h2 class="card-title">Welcome back</h2>
-    <p class="hint">Log in to track your reading. (Not wired up yet.)</p>
+    <p class="hint">Log in to track your reading.</p>
+    {% if errors %}
+      <ul class="form-errors">
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
     <form method="post" action="{{ url_for('login') }}">
       <label>Email
-        <input type="email" name="email" placeholder="you@example.com">
+        <input type="email" name="email" placeholder="you@example.com" value="{{ email }}" required>
       </label>
       <label>Password
-        <input type="password" name="password" placeholder="••••••••">
+        <input type="password" name="password" placeholder="••••••••" required>
       </label>
       <button class="btn btn-full" type="submit">Login</button>
     </form>

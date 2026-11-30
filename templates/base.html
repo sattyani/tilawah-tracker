@@ -18,7 +18,9 @@
       </div>
       <div class="nav-right">
         <span class="greeting">{{ user.name }}</span>
-        <a class="nav-link" href="{{ url_for('login') }}">Logout</a>
+        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+          <button class="nav-link link-button" type="submit">Logout</button>
+        </form>
       </div>
     {% else %}
       <div class="nav-right">
