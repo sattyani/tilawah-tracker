@@ -8,16 +8,16 @@
 </head>
 <body>
   <nav class="nav">
-    <a class="brand" href="{{ url_for('home') }}">Tilawah Tracker</a>
+    <a class="brand" href="{{ url_for('today') }}">Tilawah Tracker</a>
 
-    {% if user %}
+    {% if reader %}
       <div class="nav-sections">
-        <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}">Today</a>
+        <a class="nav-link {% if request.endpoint == 'today' %}active{% endif %}" href="{{ url_for('today') }}">Today</a>
         <a class="nav-link {% if request.endpoint == 'progress' %}active{% endif %}" href="{{ url_for('progress') }}">Progress</a>
         <a class="nav-link {% if request.endpoint == 'khatmas' %}active{% endif %}" href="{{ url_for('khatmas') }}">Khatmas</a>
       </div>
       <div class="nav-right">
-        <span class="greeting">{{ user.name }}</span>
+        <span class="greeting">{{ reader.name }}</span>
         <form class="logout-form" method="post" action="{{ url_for('logout') }}">
           <button class="nav-link link-button" type="submit">Logout</button>
         </form>
