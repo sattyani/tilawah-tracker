@@ -1,4 +1,4 @@
-"""Tests for user authentication V1: register, login, logout, and page gating."""
+"""Tests for account authentication V1: register, login, logout, and page gating."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -48,11 +48,11 @@ def test_register_creates_account_logs_in_and_hashes_password(client: FlaskClien
     assert resp.status_code == 302
     assert resp.headers["Location"] == "/"
 
-    user = db.get_user_by_email("samir@example.com")
-    assert user is not None
-    assert user["name"] == "Samir"
-    assert user["password_hash"] != PASSWORD
-    assert check_password_hash(user["password_hash"], PASSWORD)
+    account = db.get_account_by_email("samir@example.com")
+    assert account is not None
+    assert account["name"] == "Samir"
+    assert account["password_hash"] != PASSWORD
+    assert check_password_hash(account["password_hash"], PASSWORD)
 
     page = client.get("/")
     assert page.status_code == 200
@@ -135,9 +135,9 @@ def test_logout_clears_session(client: FlaskClient) -> None:
     resp = logout(client)
     assert resp.status_code == 302
     assert resp.headers["Location"] == "/login"
-    home = client.get("/")
-    assert home.status_code == 302
-    assert home.headers["Location"] == "/login"
+    today_page = client.get("/")
+    assert today_page.status_code == 302
+    assert today_page.headers["Location"] == "/login"
 
 
 # 7
@@ -159,13 +159,13 @@ def test_protected_pages_load_when_logged_in(client: FlaskClient) -> None:
     for path in PROTECTED_GET:
         assert client.get(path).status_code == 200
     khatmas = client.get("/khatmas")
-    user = db.get_user_by_email("samir@example.com")
-    assert app_module._member_since(user["created_at"]).encode() in khatmas.data
+    account = db.get_account_by_email("samir@example.com")
+    assert app_module._member_since(account["created_at"]).encode() in khatmas.data
 
 
 # 8
 @pytest.mark.parametrize("path", ["/login", "/register"])
-def test_logged_in_user_is_redirected_from_auth_pages(client: FlaskClient, path: str) -> None:
+def test_logged_in_reader_is_redirected_from_auth_pages(client: FlaskClient, path: str) -> None:
     register(client)
     resp = client.get(path)
     assert resp.status_code == 302
@@ -173,17 +173,17 @@ def test_logged_in_user_is_redirected_from_auth_pages(client: FlaskClient, path:
 
 
 # 9
-def test_session_for_deleted_user_is_logged_out(client: FlaskClient) -> None:
+def test_session_for_deleted_account_is_logged_out(client: FlaskClient) -> None:
     register(client)
     conn = db.get_connection()
     with conn:
-        conn.execute("DELETE FROM users")
+        conn.execute("DELETE FROM accounts")
     conn.close()
     resp = client.get("/")
     assert resp.status_code == 302
     assert resp.headers["Location"] == "/login"
     with client.session_transaction() as sess:
-        assert "user_id" not in sess
+        assert "account_id" not in sess
 
 
 # 10

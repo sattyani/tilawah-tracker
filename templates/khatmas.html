@@ -5,10 +5,10 @@
   <section class="card">
     <span class="eyebrow">Overview</span>
     <div class="tiles">
-      <div class="tile"><span class="n">{{ pace.cycles_done }}</span><span class="l">Khatmas completed</span></div>
-      <div class="tile"><span class="n">{{ progress.current_page }}/{{ progress.total_pages }}</span><span class="l">Current position</span></div>
+      <div class="tile"><span class="n">{{ pace.khatmas_completed }}</span><span class="l">Khatmas completed</span></div>
+      <div class="tile"><span class="n">{{ progress.position }}/{{ progress.total_pages }}</span><span class="l">Position</span></div>
       <div class="tile"><span class="n">{{ member_since }}</span><span class="l">Member since</span></div>
-      <div class="tile"><span class="n">{{ progress.cycle_started }}</span><span class="l">This cycle started</span></div>
+      <div class="tile"><span class="n">{{ progress.khatma_started }}</span><span class="l">This khatma started</span></div>
     </div>
   </section>
 
@@ -16,15 +16,15 @@
     <span class="eyebrow">Completed khatmas</span>
     <table class="log">
       <thead>
-        <tr><th>#</th><th>Started</th><th>Finished</th><th>Days</th></tr>
+        <tr><th>#</th><th>Started</th><th>Finished</th><th>Duration (days)</th></tr>
       </thead>
       <tbody>
         {% for k in khatmas %}
           <tr>
-            <td class="num">{{ k.n }}</td>
+            <td class="num">{{ k.number }}</td>
             <td>{{ k.started }}</td>
             <td>{{ k.finished }}</td>
-            <td>{{ k.days }}</td>
+            <td>{{ k.duration }}</td>
           </tr>
         {% endfor %}
       </tbody>

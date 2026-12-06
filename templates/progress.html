@@ -4,10 +4,10 @@
 {% block content %}
   <section class="card">
     <div class="card-head">
-      <span class="eyebrow">This cycle</span>
-      <span class="cycle-tag">Cycle {{ progress.cycle }}</span>
+      <span class="eyebrow">This khatma</span>
+      <span class="khatma-tag">Khatma {{ progress.khatma_number }}</span>
     </div>
-    <p class="headline">Page {{ progress.current_page }} <span class="of">/ {{ progress.total_pages }}</span></p>
+    <p class="headline">Page {{ progress.position }} <span class="of">/ {{ progress.total_pages }}</span></p>
     <p class="subline">Juz {{ progress.current_juz }} · about {{ percent }}% through · {{ pages_left }} pages left</p>
     {# Inline width is the one allowed exception: the value is computed in Python. #}
     <div class="progress"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
@@ -19,18 +19,18 @@
       <div class="tile"><span class="n">{{ pace.pages_per_day }}</span><span class="l">Pages / day</span></div>
       <div class="tile"><span class="n">{{ pace.this_month_pages }}</span><span class="l">This month</span></div>
       <div class="tile"><span class="n">~{{ days_to_finish }}</span><span class="l">Days to finish</span></div>
-      <div class="tile"><span class="n">{{ pace.cycles_done }}</span><span class="l">Cycles done</span></div>
+      <div class="tile"><span class="n">{{ pace.khatmas_completed }}</span><span class="l">Khatmas completed</span></div>
     </div>
   </section>
 
   <section class="card">
     <span class="eyebrow">Goal check</span>
-    <p class="subline">Target: one khatma a month — about {{ target_per_day }} pages a day.</p>
-    <p class="goal-line">You're reading <strong>{{ pace.pages_per_day }} pages/day</strong> against a target of <strong>{{ target_per_day }}</strong>.</p>
+    <p class="subline">Goal: one khatma a month — about {{ daily_target }} pages a day.</p>
+    <p class="goal-line">You're reading <strong>{{ pace.pages_per_day }} pages/day</strong> against a daily target of <strong>{{ daily_target }}</strong>.</p>
     {% if on_track %}
-      <span class="kpi kpi-ok">On track — keep it up</span>
+      <span class="goal-status on-track">On track — keep it up</span>
     {% else %}
-      <span class="kpi kpi-behind">Behind target — aim for {{ target_per_day }} pages/day</span>
+      <span class="goal-status behind">Behind — aim for {{ daily_target }} pages/day</span>
     {% endif %}
   </section>
 {% endblock %}

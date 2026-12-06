@@ -27,7 +27,7 @@ feature by feature, not listed here up front.
 
 You can register, log in and log out, and the reading pages are only visible
 once you're logged in. The reading data (progress, pace, khatmas) is still
-hardcoded, and the "record today's reading" form doesn't save yet.
+hardcoded, and the "update your position" form doesn't save yet.
 
 ## Run it
 
