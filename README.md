@@ -25,9 +25,9 @@ feature by feature, not listed here up front.
 
 ## Current state
 
-You can register, log in and log out, and the reading pages are only visible
-once you're logged in. The "update your position" form doesn't save yet, so
-every reader sees a first khatma that hasn't started.
+You can register, log in and save the last page you reached, with the ayah
+where you stopped if you like. The reading pages then show your real progress:
+page, juz, percentage and pages left. Completing a khatma isn't built yet.
 
 ## Run it
 

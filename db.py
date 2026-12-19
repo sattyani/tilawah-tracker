@@ -1,9 +1,11 @@
 """All database code for Tilawah Tracker (SQLite via sqlite3).
 
-Holds the accounts table for authentication. Reading data isn't stored yet.
+Holds the accounts for authentication, and each account's Khatmas and Position
+updates.
 """
 
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "tilawah.db"
@@ -15,6 +17,28 @@ CREATE TABLE IF NOT EXISTS accounts (
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- completed_on is empty while the Khatma is current.
+CREATE TABLE IF NOT EXISTS khatmas (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id   INTEGER NOT NULL REFERENCES accounts (id),
+    number       INTEGER NOT NULL,
+    started_on   TEXT NOT NULL,
+    completed_on TEXT,
+    UNIQUE (account_id, number)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS one_current_khatma_per_account
+    ON khatmas (account_id) WHERE completed_on IS NULL;
+
+-- Every update is kept; the latest one in a Khatma is its Position.
+CREATE TABLE IF NOT EXISTS position_updates (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    khatma_id  INTEGER NOT NULL REFERENCES khatmas (id),
+    page       INTEGER NOT NULL,
+    ayah       INTEGER,
+    updated_on TEXT NOT NULL
 );
 """
 
@@ -68,5 +92,60 @@ def get_account_by_id(account_id: int) -> sqlite3.Row | None:
         return conn.execute(
             "SELECT * FROM accounts WHERE id = ?", (account_id,)
         ).fetchone()
+    finally:
+        conn.close()
+
+
+def _select_current_khatma(conn: sqlite3.Connection, account_id: int) -> sqlite3.Row | None:
+    """Return the account's current Khatma with the Page and Ayah of its latest update."""
+    return conn.execute(
+        """
+        SELECT khatmas.id, khatmas.number, khatmas.started_on,
+               position_updates.page, position_updates.ayah
+        FROM khatmas
+        JOIN position_updates ON position_updates.khatma_id = khatmas.id
+        WHERE khatmas.account_id = ? AND khatmas.completed_on IS NULL
+        ORDER BY position_updates.id DESC
+        LIMIT 1
+        """,
+        (account_id,),
+    ).fetchone()
+
+
+def get_current_khatma(account_id: int) -> sqlite3.Row | None:
+    """Return the account's current Khatma and its Position, or None if not started."""
+    conn = get_connection()
+    try:
+        return _select_current_khatma(conn, account_id)
+    finally:
+        conn.close()
+
+
+def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bool:
+    """Save a Position update, starting the Khatma if this is its first one.
+
+    Return False, saving nothing, if the Page is lower than the current one.
+    """
+    conn = get_connection()
+    try:
+        with conn:
+            # Lock before reading, so no other update can be saved in between.
+            conn.execute("BEGIN IMMEDIATE")
+            khatma = _select_current_khatma(conn, account_id)
+            if khatma is None:
+                khatma_id = conn.execute(
+                    "INSERT INTO khatmas (account_id, number, started_on) VALUES (?, 1, ?)",
+                    (account_id, day.isoformat()),
+                ).lastrowid
+            elif page < khatma["page"]:
+                return False
+            else:
+                khatma_id = khatma["id"]
+            conn.execute(
+                "INSERT INTO position_updates (khatma_id, page, ayah, updated_on)"
+                " VALUES (?, ?, ?, ?)",
+                (khatma_id, page, ayah, day.isoformat()),
+            )
+            return True
     finally:
         conn.close()

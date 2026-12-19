@@ -8,7 +8,11 @@
       <span class="khatma-tag">Khatma {{ progress.khatma_number }}</span>
     </div>
     <p class="headline">Page {{ progress.position }} <span class="of">/ {{ progress.total_pages }}</span></p>
-    <p class="subline">Not started yet · {{ progress.percent }}% through · {{ progress.pages_left }} pages left</p>
+    <p class="subline">
+      {%- if progress.started_on %}
+      {%- if progress.ayah %}Ayah {{ progress.ayah }} · {% endif %}Juz {{ progress.juz }}
+      {%- else %}Not started yet
+      {%- endif %} · {{ progress.percent }}% through · {{ progress.pages_left }} page{{ "" if progress.pages_left == 1 else "s" }} left</p>
     {# Inline width is the one allowed exception: the value is computed in Python. #}
     <div class="progress"><div class="progress-bar" style="width: {{ progress.percent }}%"></div></div>
   </section>

@@ -9,7 +9,11 @@
       <span class="khatma-tag">Khatma {{ progress.khatma_number }}</span>
     </div>
     <p class="headline">Page {{ progress.position }} <span class="of">/ {{ progress.total_pages }}</span></p>
-    <p class="subline">Not started yet · {{ progress.percent }}% through</p>
+    <p class="subline">
+      {%- if progress.started_on %}
+      {%- if progress.ayah %}Ayah {{ progress.ayah }} · {% endif %}Juz {{ progress.juz }}
+      {%- else %}Not started yet
+      {%- endif %} · {{ progress.percent }}% through</p>
     {# Inline width is the one allowed exception: the value is computed in Python. #}
     <div class="progress"><div class="progress-bar" style="width: {{ progress.percent }}%"></div></div>
     <div class="rows">
@@ -17,13 +21,21 @@
     </div>
   </section>
 
-  <!-- Update position (stub) -->
+  <!-- Update position -->
   <section class="card">
     <h2 class="card-title">Update your position</h2>
-    <p class="hint">Enter the last page you fully read. (Doesn't save yet.)</p>
+    <p class="hint">Enter the last Page you reached. If you stopped partway, add the number of the Ayah too.</p>
+    {% if errors %}
+      <ul class="form-errors">
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
     <form method="post" action="{{ url_for('update') }}">
-      <label>Last page fully read
-        <input type="number" name="page" placeholder="e.g. 150">
+      <label>Last Page reached
+        <input type="number" name="page" placeholder="e.g. 150" value="{{ page }}" min="1" max="{{ progress.total_pages }}" required>
+      </label>
+      <label>Ayah where you stopped (optional)
+        <input type="number" name="ayah" placeholder="e.g. 7" value="{{ ayah }}" min="1" max="{{ ayah_max }}">
       </label>
       <button class="btn" type="submit">Save position</button>
     </form>
