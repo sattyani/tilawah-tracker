@@ -55,9 +55,16 @@ def submit(client: FlaskClient, page: str, ayah: str = "") -> TestResponse:
     return client.post("/update", data={"page": page, "ayah": ayah})
 
 
-def confirm(client: FlaskClient, page: str, ayah: str = "") -> TestResponse:
-    """Confirm an update on the confirmation page."""
-    return client.post("/update/confirm", data={"page": page, "ayah": ayah})
+def confirm(
+    client: FlaskClient, page: str, ayah: str = "", number: str | None = None,
+) -> TestResponse:
+    """Confirm an update to Khatma `number`, or to the current one if not given."""
+    if number is None:
+        shown = re.search(r"Khatma (\d+)", client.get("/").get_data(as_text=True))
+        number = shown.group(1) if shown else "1"
+    return client.post(
+        "/update/confirm", data={"page": page, "ayah": ayah, "khatma_number": number},
+    )
 
 
 def complete(client: FlaskClient) -> TestResponse:
@@ -202,6 +209,7 @@ def test_confirmation_page_posts_back_what_was_entered(reader: FlaskClient) -> N
     assert 'action="/update/confirm"' in html
     assert re.search(r'name="page" value="150"', html)
     assert re.search(r'name="ayah" value="7"', html)
+    assert re.search(r'name="khatma_number" value="1"', html)
     assert re.search(r'href="/"[^>]*>Cancel<', html)
 
 
@@ -282,7 +290,7 @@ def test_save_position_itself_refuses_a_lower_page(reader: FlaskClient) -> None:
     """Covers two confirmations racing each other, which pages alone can't reproduce."""
     confirm(reader, "200")
     account_id = db.get_account_by_email("samir@example.com")["id"]
-    assert db.save_position(account_id, 150, None, date(2026, 3, 5)) is False
+    assert db.save_position(account_id, 1, 150, None, date(2026, 3, 5)) is False
     assert "Page 200 / 604" in page_text(reader, "/")
 
 
@@ -397,7 +405,7 @@ def test_save_position_itself_refuses_updates_at_page_604(reader: FlaskClient) -
     """Covers two confirmations racing each other, which pages alone can't reproduce."""
     confirm(reader, "604")
     account_id = db.get_account_by_email("samir@example.com")["id"]
-    assert db.save_position(account_id, 604, 6, date(2026, 3, 5)) is False
+    assert db.save_position(account_id, 1, 604, 6, date(2026, 3, 5)) is False
     assert len(saved_updates()) == 1
 
 
@@ -525,6 +533,22 @@ def test_next_khatma_has_not_started_until_its_first_update(
     text = page_text(reader, "/khatmas")
     assert "0/604 Position" in text
     assert "Not started yet This khatma started" in text
+
+
+@pytest.mark.parametrize("started", [False, True])
+def test_an_outdated_update_is_not_saved_in_the_next_khatma(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch, started: bool,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    if started:
+        confirm(reader, "20")
+    for number in ["1", "3", "abc", ""]:
+        resp = confirm(reader, "604", number=number)
+        assert resp.status_code == 400
+        assert "This confirmation is out of date." in response_text(resp)
+    text = page_text(reader, "/")
+    assert "Khatma 2 " in text
+    assert f"Page {20 if started else 0} / 604" in text
 
 
 @pytest.mark.parametrize("start, started, duration", [

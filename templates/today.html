@@ -18,7 +18,7 @@
   </section>
 
   <section class="card">
-    {% if progress.position == progress.total_pages %}
+    {% if progress.at_last_page %}
     <!-- Complete the Khatma -->
     <h2 class="card-title">You've reached the last Page</h2>
     <p class="hint">Complete this Khatma to begin the next one.</p>
@@ -32,7 +32,7 @@
         {% for error in errors %}<li>{{ error }}</li>{% endfor %}
       </ul>
     {% endif %}
-    {% if progress.position == progress.total_pages %}
+    {% if progress.at_last_page %}
     <form method="post" action="{{ url_for('complete') }}">
       <button class="btn" type="submit">Khatma completed</button>
     </form>

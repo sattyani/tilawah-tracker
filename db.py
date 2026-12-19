@@ -123,10 +123,21 @@ def get_current_khatma(account_id: int) -> sqlite3.Row | None:
         conn.close()
 
 
-def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bool:
-    """Save a Position update, starting the Khatma if this is its first one.
+def _next_khatma_number(conn: sqlite3.Connection, account_id: int) -> int:
+    """Return the number of the Khatma the account starts next."""
+    return conn.execute(
+        "SELECT COALESCE(MAX(number), 0) + 1 FROM khatmas WHERE account_id = ?",
+        (account_id,),
+    ).fetchone()[0]
 
-    Return False, saving nothing, if the Page is lower than the current one or the
+
+def save_position(
+    account_id: int, number: int, page: int, ayah: int | None, day: date,
+) -> bool:
+    """Save a Position update in Khatma `number`, starting it if this is its first one.
+
+    Return False, saving nothing, if that isn't the current Khatma (or the next one,
+    when none is current), if the Page is lower than the current one, or if the
     Khatma has already reached the last Page.
     """
     conn = get_connection()
@@ -136,13 +147,17 @@ def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bo
             conn.execute("BEGIN IMMEDIATE")
             khatma = _select_current_khatma(conn, account_id)
             if khatma is None:
+                if number != _next_khatma_number(conn, account_id):
+                    return False
                 khatma_id = conn.execute(
-                    "INSERT INTO khatmas (account_id, number, started_on)"
-                    " SELECT ?, COALESCE(MAX(number), 0) + 1, ?"
-                    " FROM khatmas WHERE account_id = ?",
-                    (account_id, day.isoformat(), account_id),
+                    "INSERT INTO khatmas (account_id, number, started_on) VALUES (?, ?, ?)",
+                    (account_id, number, day.isoformat()),
                 ).lastrowid
-            elif page < khatma["page"] or khatma["page"] == MUSHAF_PAGES:
+            elif (
+                number != khatma["number"]
+                or page < khatma["page"]
+                or khatma["page"] == MUSHAF_PAGES
+            ):
                 return False
             else:
                 khatma_id = khatma["id"]

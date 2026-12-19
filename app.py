@@ -48,6 +48,7 @@ UPDATES_CLOSED = (
     f"You've reached Page {db.MUSHAF_PAGES}."
     " Complete this Khatma before saving a new Position."
 )
+OUTDATED_UPDATE = "This confirmation is out of date. Enter your Position again."
 COMPLETED_TOO_EARLY = (
     f"You can complete a Khatma only once your Position is Page {db.MUSHAF_PAGES}."
 )
@@ -108,6 +109,7 @@ def _current_progress(account_id: int) -> dict[str, Any]:
         "ayah": khatma["ayah"] if khatma else None,
         "juz": _juz_of(position) if khatma else None,
         "total_pages": db.MUSHAF_PAGES,
+        "at_last_page": position == db.MUSHAF_PAGES,
         # Rounded down, so only Page 604 shows 100%.
         "percent": position * 100 // db.MUSHAF_PAGES,
         "pages_left": db.MUSHAF_PAGES - position,
@@ -131,9 +133,10 @@ def _update_field(name: str) -> str:
 
 def _read_update() -> tuple[int | None, int | None, list[str]]:
     """Return the Page, the Ayah and the error messages for the submitted update."""
-    position = _current_progress(g.reader["id"])["position"]
-    if position == db.MUSHAF_PAGES:
+    progress = _current_progress(g.reader["id"])
+    if progress["at_last_page"]:
         return None, None, [UPDATES_CLOSED]
+    position = progress["position"]
     page_text = _update_field("page")
     ayah_text = _update_field("ayah")
     errors = []
@@ -148,6 +151,21 @@ def _read_update() -> tuple[int | None, int | None, list[str]]:
     if ayah_text and ayah is None:
         errors.append(f"Ayah must be a whole number from 1 to {AYAH_MAX}.")
     return page, ayah, errors
+
+
+def _confirmed_khatma_number() -> int | None:
+    """Return the Khatma number a confirmation was for, or None if it isn't valid.
+
+    It keeps an outdated confirmation from changing a later Khatma.
+    """
+    current = _current_progress(g.reader["id"])["khatma_number"]
+    return _parse_whole_number(request.form.get("khatma_number", ""), current)
+
+
+def _completed_message(account_id: int) -> str:
+    """Return the message for the Khatma a Reader has just completed."""
+    khatma = _completed_khatmas(account_id)[0]
+    return f"Khatma {khatma['number']} completed. Duration: {khatma['duration']}."
 
 
 def _render_today(errors: list[str] | None = None) -> str:
@@ -262,7 +280,12 @@ def update() -> str | tuple[str, int]:
     page, ayah, errors = _read_update()
     if errors:
         return _render_today(errors), 400
-    return render_template("confirm_update.html", page=page, ayah=ayah)
+    return render_template(
+        "confirm_update.html",
+        progress=_current_progress(g.reader["id"]),
+        page=page,
+        ayah=ayah,
+    )
 
 
 @app.route("/update/confirm", methods=["POST"])
@@ -271,10 +294,14 @@ def confirm_update() -> Response | tuple[str, int]:
     """Check the confirmed update again, then save it."""
     page, ayah, errors = _read_update()
     if not errors:
-        if db.save_position(g.reader["id"], page, ayah, current_date()):
+        number = _confirmed_khatma_number()
+        if number and db.save_position(
+            g.reader["id"], number, page, ayah, current_date(),
+        ):
             return redirect(url_for("today"))
-        # Another update was saved since the check above, so check again.
-        _, _, errors = _read_update()
+        # Either another update was saved since the check above, or the
+        # confirmation was for a different Khatma.
+        errors = _read_update()[2] or [OUTDATED_UPDATE]
     return _render_today(errors), 400
 
 
@@ -283,7 +310,7 @@ def confirm_update() -> Response | tuple[str, int]:
 def complete() -> str | tuple[str, int]:
     """Ask the Reader to confirm completing their Khatma; completes nothing."""
     progress = _current_progress(g.reader["id"])
-    if progress["position"] != db.MUSHAF_PAGES:
+    if not progress["at_last_page"]:
         return _render_today([COMPLETED_TOO_EARLY]), 400
     return render_template("confirm_complete.html", progress=progress)
 
@@ -293,15 +320,10 @@ def complete() -> str | tuple[str, int]:
 def confirm_complete() -> Response | tuple[str, int]:
     """Complete the Khatma the Reader confirmed, then show it on the Khatmas page."""
     account_id = g.reader["id"]
-    # The number keeps an outdated confirmation from completing a later Khatma.
-    number = _parse_whole_number(
-        request.form.get("khatma_number", ""),
-        _current_progress(account_id)["khatma_number"],
-    )
+    number = _confirmed_khatma_number()
     if number and db.complete_khatma(account_id, number, current_date()):
-        duration = _completed_khatmas(account_id)[0]["duration"]
-        flash(f"Khatma {number} completed. Duration: {duration}.")
-    elif number not in [khatma["number"] for khatma in _completed_khatmas(account_id)]:
+        flash(_completed_message(account_id))
+    elif number in (None, _current_progress(account_id)["khatma_number"]):
         return _render_today([COMPLETED_TOO_EARLY]), 400
     # Confirming again for a completed Khatma changes nothing and lands here too.
     return redirect(url_for("khatmas"))

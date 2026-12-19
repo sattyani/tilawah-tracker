@@ -9,6 +9,7 @@
     {% if ayah %}<p class="subline">Stopped at Ayah {{ ayah }}</p>{% endif %}
     <p class="hint">Once you confirm, you can't go back to an earlier Page in this Khatma.</p>
     <form method="post" action="{{ url_for('confirm_update') }}">
+      <input type="hidden" name="khatma_number" value="{{ progress.khatma_number }}">
       <input type="hidden" name="page" value="{{ page }}">
       <input type="hidden" name="ayah" value="{{ ayah or '' }}">
       <button class="btn btn-full" type="submit">Confirm</button>
