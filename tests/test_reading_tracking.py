@@ -184,12 +184,21 @@ def test_confirmation_page_posts_back_what_was_entered(reader: FlaskClient) -> N
     assert re.search(r'href="/"[^>]*>Cancel<', html)
 
 
+def test_cancelling_leaves_the_position_unchanged(reader: FlaskClient) -> None:
+    confirm(reader, "150", "7")
+    html = submit(reader, "200").get_data(as_text=True)
+    cancel_path = re.search(r'href="([^"]*)"[^>]*>Cancel<', html).group(1)
+    text = page_text(reader, cancel_path)
+    assert "Page 150 / 604" in text
+    assert "Ayah 7" in text
+
+
 # --- Rejected updates ---
 
 PAGE_REQUIRED = "Page is required."
 PAGE_INVALID = "Page must be a whole number from 1 to 604."
 AYAH_INVALID = "Ayah must be a whole number from 1 to 999."
-PAGE_TOO_LOW = "Page can't be lower than your current Page, 150."
+PAGE_TOO_LOW = "Page can't be lower than your Position, Page 150."
 
 REJECTED = [
     ("", "", PAGE_REQUIRED),
@@ -244,7 +253,7 @@ def test_outdated_confirmation_cannot_move_the_position_backwards(reader: FlaskC
     confirm(reader, "200")  # second tab
     resp = confirm(reader, "150")
     assert resp.status_code == 400
-    assert "lower than your current Page, 200." in unescape(response_text(resp))
+    assert "lower than your Position, Page 200." in unescape(response_text(resp))
     assert "Page 200 / 604" in page_text(reader, "/")
 
 
@@ -303,10 +312,18 @@ def test_position_is_still_there_after_logging_back_in(reader: FlaskClient) -> N
 
 # --- Showing progress ---
 
-@pytest.mark.parametrize("page, juz", [
-    (1, 1), (21, 1), (22, 2), (120, 6), (121, 7), (141, 7), (142, 8),
-    (200, 10), (201, 11), (221, 11), (222, 12), (581, 29), (582, 30), (604, 30),
-])
+# Where each Juz starts in the Madinah Mushaf, from Juz 1 to Juz 30.
+JUZ_STARTS = [
+    (1, 1), (22, 2), (42, 3), (62, 4), (82, 5), (102, 6), (121, 7), (142, 8),
+    (162, 9), (182, 10), (201, 11), (222, 12), (242, 13), (262, 14), (282, 15),
+    (302, 16), (322, 17), (342, 18), (362, 19), (382, 20), (402, 21), (422, 22),
+    (442, 23), (462, 24), (482, 25), (502, 26), (522, 27), (542, 28), (562, 29),
+    (582, 30),
+]
+LAST_PAGES_OF_A_JUZ = [(21, 1), (120, 6), (141, 7), (200, 10), (221, 11), (581, 29), (604, 30)]
+
+
+@pytest.mark.parametrize("page, juz", JUZ_STARTS + LAST_PAGES_OF_A_JUZ)
 def test_juz_changes_on_the_page_where_it_starts(
     reader: FlaskClient, page: int, juz: int,
 ) -> None:

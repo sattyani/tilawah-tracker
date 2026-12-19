@@ -45,7 +45,6 @@ EMAIL_TAKEN = "An account with this email already exists."
 MUSHAF_PAGES = 604
 AYAH_MAX = 999
 
-
 # The Page each of the 30 Juz starts on in the Madinah Mushaf. Checked against the
 # Page and Juz data of api.alquran.cloud, and spot-checked on api.quran.com.
 JUZ_START_PAGES = [
@@ -98,8 +97,9 @@ def _parse_whole_number(text: str, maximum: int) -> int | None:
     return number if 1 <= number <= maximum else None
 
 
-def _page_too_low(current_page: int) -> str:
-    return f"Page can't be lower than your current Page, {current_page}."
+def _page_too_low(position: int) -> str:
+    """Return the message for a Page lower than the Reader's Position."""
+    return f"Page can't be lower than your Position, Page {position}."
 
 
 def _update_field(name: str) -> str:
@@ -111,15 +111,15 @@ def _read_update() -> tuple[int | None, int | None, list[str]]:
     """Return the Page, the Ayah and the error messages for the submitted update."""
     page_text = _update_field("page")
     ayah_text = _update_field("ayah")
-    current_page = _current_progress(g.reader["id"])["position"]
+    position = _current_progress(g.reader["id"])["position"]
     errors = []
     page = _parse_whole_number(page_text, MUSHAF_PAGES)
     if not page_text:
         errors.append("Page is required.")
     elif page is None:
         errors.append(f"Page must be a whole number from 1 to {MUSHAF_PAGES}.")
-    elif page < current_page:
-        errors.append(_page_too_low(current_page))
+    elif page < position:
+        errors.append(_page_too_low(position))
     ayah = _parse_whole_number(ayah_text, AYAH_MAX)
     if ayah_text and ayah is None:
         errors.append(f"Ayah must be a whole number from 1 to {AYAH_MAX}.")

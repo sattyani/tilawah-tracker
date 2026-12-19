@@ -1,0 +1,5 @@
+{% if progress.started_on -%}
+  {% if progress.ayah %}Ayah {{ progress.ayah }} · {% endif %}Juz {{ progress.juz }}
+{%- else -%}
+  Not started yet
+{%- endif %} · {{ progress.percent }}% through
