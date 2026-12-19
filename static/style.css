@@ -90,7 +90,7 @@ body {
 .progress { height: 10px; background: var(--track); border-radius: 999px; overflow: hidden; }
 .progress-bar { height: 100%; background: var(--amber); border-radius: 999px; }
 
-/* stat rows (This month / Per day / Khatmas completed) */
+/* stat rows (Khatmas completed) */
 .rows { margin-top: 18px; }
 .row {
   display: flex; justify-content: space-between; align-items: baseline;
@@ -99,9 +99,8 @@ body {
 .row:first-child { border-top: 0; }
 .row .label { color: var(--muted); font-size: 14px; }
 .row .value { color: var(--navy); font-weight: 700; font-size: 15px; }
-.row .value .unit { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 4px; }
 
-/* inline stat tiles (pace page) */
+/* inline stat tiles */
 .tiles { display: flex; flex-wrap: wrap; gap: 26px; }
 .tile { display: flex; flex-direction: column; }
 .tile .n { font-family: Georgia, serif; font-size: 24px; font-weight: 700; color: var(--navy); }
@@ -112,12 +111,6 @@ body {
 .laststop .k { font-size: 13px; color: var(--muted); }
 .laststop .v { font-size: 20px; font-weight: 700; color: var(--navy);
   font-family: Georgia, serif; }
-
-/* goal check badge */
-.goal-status { display: inline-block; margin-top: 10px; padding: 6px 12px;
-  border-radius: 999px; font-size: 13px; font-weight: 700; }
-.on-track { background: #e7f4ec; color: var(--ok); }
-.behind { background: var(--amber-soft); color: var(--warn); }
 
 /* table (khatmas / recent) */
 .log { width: 100%; border-collapse: collapse; }
@@ -158,7 +151,6 @@ form input:focus { outline: none; border-color: var(--amber);
 .eyebrow + .tiles   { margin-top: 14px; }
 .eyebrow + .log     { margin-top: 12px; }
 .eyebrow + .subline { margin-top: 10px; }
-.goal-line { margin: 0; }
 
 /* Logout is a POST form in the nav, styled like the other nav links */
 .logout-form { margin: 0; }
