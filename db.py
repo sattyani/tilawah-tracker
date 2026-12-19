@@ -1,7 +1,6 @@
 """All database code for Tilawah Tracker (SQLite via sqlite3).
 
-Holds the accounts table for authentication. Reading data is still hardcoded in
-app.py until its feature is built.
+Holds the accounts table for authentication. Reading data isn't stored yet.
 """
 
 import sqlite3

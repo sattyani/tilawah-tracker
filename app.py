@@ -1,8 +1,8 @@
 """Tilawah Tracker — Flask app.
 
 Readers can register, log in and log out; the reading pages require login. The
-reading data (position, pace, khatmas) is still hardcoded and the update form
-doesn't save yet: each is built when its feature is agreed.
+update form doesn't save yet, so every Reader is shown a first Khatma that
+hasn't started.
 """
 
 import os
@@ -40,39 +40,22 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 LOGIN_FAILED = "Email or password is incorrect."
 EMAIL_TAKEN = "An account with this email already exists."
 
-# --- Placeholder data (hardcoded for now — no reading data in the database yet) ---
+# --- Reading ---
 
-# Where the reader is in their current khatma.
-PROGRESS = {
-    "khatma_number": 3,
-    "position": 142,       # last page fully read
-    "total_pages": 604,    # pages in the Mushaf
-    "current_juz": 8,
-    "khatma_started": "Sep 18, 2026",
-}
-
-# Pace / activity figures.
-PACE = {
-    "this_month_pages": 96,
-    "pages_per_day": 8,
-    "khatmas_completed": 2,
-}
-
-# The reader's goal, used for the goal check.
-GOAL = {
-    "goal_days": 30,         # "monthly khatma"
-    "pages_per_juz": 20,
-}
-
-# Completed khatmas so far (newest first).
-KHATMAS = [
-    {"number": 2, "started": "Aug 10, 2026", "finished": "Sep 16, 2026", "duration": 37},
-    {"number": 1, "started": "Jul 5, 2026",  "finished": "Aug 8, 2026",  "duration": 34},
-]
+MUSHAF_PAGES = 604
 
 
-def _percent() -> int:
-    return round(PROGRESS["position"] / PROGRESS["total_pages"] * 100)
+def _starting_progress() -> dict[str, int]:
+    """Return the progress of a Reader who hasn't saved a Position yet."""
+    position = 0
+    return {
+        "khatma_number": 1,
+        "position": position,
+        "total_pages": MUSHAF_PAGES,
+        "percent": round(position / MUSHAF_PAGES * 100),
+        "pages_left": MUSHAF_PAGES - position,
+        "khatmas_completed": 0,
+    }
 
 
 # --- Authentication helpers ---
@@ -146,35 +129,23 @@ def _member_since(created_at: str) -> str:
 @login_required
 def today() -> str:
     """Today: the progress card and the position update form."""
-    return render_template(
-        "today.html",
-        progress=PROGRESS, pace=PACE, percent=_percent(),
-    )
+    return render_template("today.html", progress=_starting_progress())
 
 
 @app.route("/progress")
 @login_required
 def progress() -> str:
-    """Current khatma: progress, pace, and the goal check."""
-    daily_target = round(PROGRESS["total_pages"] / GOAL["goal_days"])
-    on_track = PACE["pages_per_day"] >= daily_target
-    pages_left = PROGRESS["total_pages"] - PROGRESS["position"]
-    days_to_finish = round(pages_left / PACE["pages_per_day"])
-    return render_template(
-        "progress.html",
-        progress=PROGRESS, pace=PACE, percent=_percent(),
-        daily_target=daily_target, on_track=on_track,
-        pages_left=pages_left, days_to_finish=days_to_finish,
-    )
+    """Current Khatma: how far the Reader is and how many Pages are left."""
+    return render_template("progress.html", progress=_starting_progress())
 
 
 @app.route("/khatmas")
 @login_required
 def khatmas() -> str:
-    """Khatmas: overview and the completed khatma history."""
+    """Khatmas: overview and the completed Khatmas."""
     return render_template(
         "khatmas.html",
-        progress=PROGRESS, pace=PACE, khatmas=KHATMAS,
+        progress=_starting_progress(),
         member_since=_member_since(g.reader["created_at"]),
     )
 

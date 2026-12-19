@@ -9,13 +9,11 @@
       <span class="khatma-tag">Khatma {{ progress.khatma_number }}</span>
     </div>
     <p class="headline">Page {{ progress.position }} <span class="of">/ {{ progress.total_pages }}</span></p>
-    <p class="subline">Juz {{ progress.current_juz }} · about {{ percent }}% through</p>
+    <p class="subline">Not started yet · {{ progress.percent }}% through</p>
     {# Inline width is the one allowed exception: the value is computed in Python. #}
-    <div class="progress"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
+    <div class="progress"><div class="progress-bar" style="width: {{ progress.percent }}%"></div></div>
     <div class="rows">
-      <div class="row"><span class="label">This month</span><span class="value">{{ pace.this_month_pages }} <span class="unit">pages</span></span></div>
-      <div class="row"><span class="label">Per day</span><span class="value">{{ pace.pages_per_day }} <span class="unit">pages</span></span></div>
-      <div class="row"><span class="label">Khatmas completed</span><span class="value">{{ pace.khatmas_completed }}</span></div>
+      <div class="row"><span class="label">Khatmas completed</span><span class="value">{{ progress.khatmas_completed }}</span></div>
     </div>
   </section>
 

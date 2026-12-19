@@ -26,8 +26,8 @@ feature by feature, not listed here up front.
 ## Current state
 
 You can register, log in and log out, and the reading pages are only visible
-once you're logged in. The reading data (progress, pace, khatmas) is still
-hardcoded, and the "update your position" form doesn't save yet.
+once you're logged in. The "update your position" form doesn't save yet, so
+every reader sees a first khatma that hasn't started.
 
 ## Run it
 
