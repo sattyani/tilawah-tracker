@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Confirm your position · Tilawah Tracker{% endblock %}
+{% block container_class %}narrow{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <h2 class="card-title">Confirm your position</h2>
+    <p class="headline">Page {{ page }}</p>
+    {% if ayah %}<p class="subline">Stopped at Ayah {{ ayah }}</p>{% endif %}
+    <p class="hint">Once you confirm, you can't go back to an earlier Page in this Khatma.</p>
+    <form method="post" action="{{ url_for('confirm_update') }}">
+      <input type="hidden" name="khatma_number" value="{{ progress.khatma_number }}">
+      <input type="hidden" name="page" value="{{ page }}">
+      <input type="hidden" name="ayah" value="{{ ayah or '' }}">
+      <button class="btn btn-full" type="submit">Confirm</button>
+    </form>
+    <p class="form-foot"><a href="{{ url_for('today') }}">Cancel</a></p>
+  </section>
+{% endblock %}

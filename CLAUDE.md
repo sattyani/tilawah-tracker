@@ -35,3 +35,13 @@ Each feature's requirements are agreed before any code is written.
 ## Scope
 
 - Build only what we've agreed on for the current feature. Nothing extra.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `sattyani/tilawah-tracker`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

@@ -9,25 +9,43 @@
       <span class="khatma-tag">Khatma {{ progress.khatma_number }}</span>
     </div>
     <p class="headline">Page {{ progress.position }} <span class="of">/ {{ progress.total_pages }}</span></p>
-    <p class="subline">Juz {{ progress.current_juz }} · about {{ percent }}% through</p>
+    <p class="subline">{% include "_progress_summary.html" %}</p>
     {# Inline width is the one allowed exception: the value is computed in Python. #}
-    <div class="progress"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
+    <div class="progress"><div class="progress-bar" style="width: {{ progress.percent }}%"></div></div>
     <div class="rows">
-      <div class="row"><span class="label">This month</span><span class="value">{{ pace.this_month_pages }} <span class="unit">pages</span></span></div>
-      <div class="row"><span class="label">Per day</span><span class="value">{{ pace.pages_per_day }} <span class="unit">pages</span></span></div>
-      <div class="row"><span class="label">Khatmas completed</span><span class="value">{{ pace.khatmas_completed }}</span></div>
+      <div class="row"><span class="label">Khatmas completed</span><span class="value">{{ progress.khatmas_completed }}</span></div>
     </div>
   </section>
 
-  <!-- Update position (stub) -->
   <section class="card">
+    {% if progress.at_last_page %}
+    <!-- Complete the Khatma -->
+    <h2 class="card-title">You've reached the last Page</h2>
+    <p class="hint">Complete this Khatma to begin the next one.</p>
+    {% else %}
+    <!-- Update position -->
     <h2 class="card-title">Update your position</h2>
-    <p class="hint">Enter the last page you fully read. (Doesn't save yet.)</p>
+    <p class="hint">Enter the last Page you reached. If you stopped partway, add the number of the Ayah too.</p>
+    {% endif %}
+    {% if errors %}
+      <ul class="form-errors">
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% if progress.at_last_page %}
+    <form method="post" action="{{ url_for('complete') }}">
+      <button class="btn" type="submit">Khatma completed</button>
+    </form>
+    {% else %}
     <form method="post" action="{{ url_for('update') }}">
-      <label>Last page fully read
-        <input type="number" name="page" placeholder="e.g. 150">
+      <label>Last Page reached
+        <input type="number" name="page" placeholder="e.g. 150" value="{{ page }}" min="1" max="{{ progress.total_pages }}" required>
+      </label>
+      <label>Ayah where you stopped (optional)
+        <input type="number" name="ayah" placeholder="e.g. 7" value="{{ ayah }}" min="1" max="{{ ayah_max }}">
       </label>
       <button class="btn" type="submit">Save position</button>
     </form>
+    {% endif %}
   </section>
 {% endblock %}

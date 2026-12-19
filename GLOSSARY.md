@@ -17,6 +17,10 @@ One of the 604 numbered pages of the **Mushaf**.
 One of the 30 fixed divisions of the **Mushaf**.
 _Avoid_: Part, chapter
 
+**Ayah**:
+A numbered verse of the Quran. It is tracked by its number alone, as the **Reader**'s own note of where on a **Page** they stopped.
+_Avoid_: Verse, aya
+
 ### Reading
 
 **Reader**:
@@ -32,7 +36,7 @@ One complete reading of the **Mushaf**, from **Page** 1 to **Page** 604. A **Rea
 _Avoid_: Cycle, round
 
 **Khatma start**:
-The day a **Khatma** begins. The first **Khatma** starts on the **Reader**'s first **Position** update; each later one starts the day after the previous **Khatma** was completed, or that same day if the **Reader** updates their **Position** again on it.
+The day a **Khatma** begins: the day of the **Reader**'s first **Position** update in it. Rest days between completing one **Khatma** and starting the next belong to neither.
 _Avoid_: Cycle start
 
 **Complete a Khatma**:
@@ -40,11 +44,11 @@ The **Reader**'s explicit act of marking their current **Khatma** as finished on
 _Avoid_: Finish, close, end
 
 **Duration**:
-The number of days from the start of a **Khatma** to its completion.
+The number of days from the start of a **Khatma** to its completion, counting both the first and the last day; a **Khatma** started and completed on the same day has a **Duration** of 1.
 _Avoid_: Length, days taken
 
 **Position**:
-The last **Page** a **Reader** has fully read in their current **Khatma**; 0 when nothing has been read yet. Reading resumes on the following **Page**.
+The last **Page** a **Reader** has reached in their current **Khatma**, optionally with the **Ayah** where they stopped; 0 when nothing has been read yet. With an **Ayah**, reading resumes after it on the same **Page**; without one, the **Page** is finished and reading resumes on the following **Page**. Within a **Khatma**, the **Page** never moves backwards.
 _Avoid_: Last stop, current page, bookmark
 
 ### Pace and goals
