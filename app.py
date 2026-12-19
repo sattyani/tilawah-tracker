@@ -13,7 +13,7 @@ from functools import wraps
 from typing import Any, Callable
 
 from flask import (
-    Flask, g, redirect, render_template, request, session, url_for,
+    Flask, flash, g, redirect, render_template, request, session, url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Response
@@ -42,8 +42,15 @@ EMAIL_TAKEN = "An account with this email already exists."
 
 # --- Reading ---
 
-MUSHAF_PAGES = 604
 AYAH_MAX = 999
+
+UPDATES_CLOSED = (
+    f"You've reached Page {db.MUSHAF_PAGES}."
+    " Complete this Khatma before saving a new Position."
+)
+COMPLETED_TOO_EARLY = (
+    f"You can complete a Khatma only once your Position is Page {db.MUSHAF_PAGES}."
+)
 
 # The Page each of the 30 Juz starts on in the Madinah Mushaf. Checked against the
 # Page and Juz data of api.alquran.cloud, and spot-checked on api.quran.com.
@@ -70,21 +77,41 @@ def _format_day(day: str) -> str:
     return f"{parsed.day} {parsed:%b %Y}"
 
 
+def _format_duration(started_on: str, completed_on: str) -> str:
+    """Return a Khatma's Duration, counting both days, like '10 days'."""
+    days = (date.fromisoformat(completed_on) - date.fromisoformat(started_on)).days + 1
+    return f"{days} day{'' if days == 1 else 's'}"
+
+
+def _completed_khatmas(account_id: int) -> list[dict[str, Any]]:
+    """Return a Reader's completed Khatmas as the Khatmas page shows them, newest first."""
+    return [
+        {
+            "number": khatma["number"],
+            "started_on": _format_day(khatma["started_on"]),
+            "completed_on": _format_day(khatma["completed_on"]),
+            "duration": _format_duration(khatma["started_on"], khatma["completed_on"]),
+        }
+        for khatma in db.get_completed_khatmas(account_id)
+    ]
+
+
 def _current_progress(account_id: int) -> dict[str, Any]:
     """Return the figures the reading pages show for a Reader's current Khatma."""
     khatma = db.get_current_khatma(account_id)
     position = khatma["page"] if khatma else 0
+    khatmas_completed = len(db.get_completed_khatmas(account_id))
     return {
-        "khatma_number": khatma["number"] if khatma else 1,
+        "khatma_number": khatma["number"] if khatma else khatmas_completed + 1,
         "started_on": _format_day(khatma["started_on"]) if khatma else None,
         "position": position,
         "ayah": khatma["ayah"] if khatma else None,
         "juz": _juz_of(position) if khatma else None,
-        "total_pages": MUSHAF_PAGES,
+        "total_pages": db.MUSHAF_PAGES,
         # Rounded down, so only Page 604 shows 100%.
-        "percent": position * 100 // MUSHAF_PAGES,
-        "pages_left": MUSHAF_PAGES - position,
-        "khatmas_completed": 0,
+        "percent": position * 100 // db.MUSHAF_PAGES,
+        "pages_left": db.MUSHAF_PAGES - position,
+        "khatmas_completed": khatmas_completed,
     }
 
 
@@ -97,11 +124,6 @@ def _parse_whole_number(text: str, maximum: int) -> int | None:
     return number if 1 <= number <= maximum else None
 
 
-def _page_too_low(position: int) -> str:
-    """Return the message for a Page lower than the Reader's Position."""
-    return f"Page can't be lower than your Position, Page {position}."
-
-
 def _update_field(name: str) -> str:
     """Return what was entered in a field of the update form ("" if nothing)."""
     return request.form.get(name, "").strip()
@@ -109,17 +131,19 @@ def _update_field(name: str) -> str:
 
 def _read_update() -> tuple[int | None, int | None, list[str]]:
     """Return the Page, the Ayah and the error messages for the submitted update."""
+    position = _current_progress(g.reader["id"])["position"]
+    if position == db.MUSHAF_PAGES:
+        return None, None, [UPDATES_CLOSED]
     page_text = _update_field("page")
     ayah_text = _update_field("ayah")
-    position = _current_progress(g.reader["id"])["position"]
     errors = []
-    page = _parse_whole_number(page_text, MUSHAF_PAGES)
+    page = _parse_whole_number(page_text, db.MUSHAF_PAGES)
     if not page_text:
         errors.append("Page is required.")
     elif page is None:
-        errors.append(f"Page must be a whole number from 1 to {MUSHAF_PAGES}.")
+        errors.append(f"Page must be a whole number from 1 to {db.MUSHAF_PAGES}.")
     elif page < position:
-        errors.append(_page_too_low(position))
+        errors.append(f"Page can't be lower than your Position, Page {position}.")
     ayah = _parse_whole_number(ayah_text, AYAH_MAX)
     if ayah_text and ayah is None:
         errors.append(f"Ayah must be a whole number from 1 to {AYAH_MAX}.")
@@ -226,6 +250,7 @@ def khatmas() -> str:
     return render_template(
         "khatmas.html",
         progress=_current_progress(g.reader["id"]),
+        completed=_completed_khatmas(g.reader["id"]),
         member_since=_member_since(g.reader["created_at"]),
     )
 
@@ -245,12 +270,41 @@ def update() -> str | tuple[str, int]:
 def confirm_update() -> Response | tuple[str, int]:
     """Check the confirmed update again, then save it."""
     page, ayah, errors = _read_update()
-    if not errors and not db.save_position(g.reader["id"], page, ayah, current_date()):
-        # Another update was saved since the check above.
-        errors = [_page_too_low(_current_progress(g.reader["id"])["position"])]
-    if errors:
-        return _render_today(errors), 400
-    return redirect(url_for("today"))
+    if not errors:
+        if db.save_position(g.reader["id"], page, ayah, current_date()):
+            return redirect(url_for("today"))
+        # Another update was saved since the check above, so check again.
+        _, _, errors = _read_update()
+    return _render_today(errors), 400
+
+
+@app.route("/complete", methods=["POST"])
+@login_required
+def complete() -> str | tuple[str, int]:
+    """Ask the Reader to confirm completing their Khatma; completes nothing."""
+    progress = _current_progress(g.reader["id"])
+    if progress["position"] != db.MUSHAF_PAGES:
+        return _render_today([COMPLETED_TOO_EARLY]), 400
+    return render_template("confirm_complete.html", progress=progress)
+
+
+@app.route("/complete/confirm", methods=["POST"])
+@login_required
+def confirm_complete() -> Response | tuple[str, int]:
+    """Complete the Khatma the Reader confirmed, then show it on the Khatmas page."""
+    account_id = g.reader["id"]
+    # The number keeps an outdated confirmation from completing a later Khatma.
+    number = _parse_whole_number(
+        request.form.get("khatma_number", ""),
+        _current_progress(account_id)["khatma_number"],
+    )
+    if number and db.complete_khatma(account_id, number, current_date()):
+        duration = _completed_khatmas(account_id)[0]["duration"]
+        flash(f"Khatma {number} completed. Duration: {duration}.")
+    elif number not in [khatma["number"] for khatma in _completed_khatmas(account_id)]:
+        return _render_today([COMPLETED_TOO_EARLY]), 400
+    # Confirming again for a completed Khatma changes nothing and lands here too.
+    return redirect(url_for("khatmas"))
 
 
 # --- Authentication ---

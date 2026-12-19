@@ -60,6 +60,27 @@ def confirm(client: FlaskClient, page: str, ayah: str = "") -> TestResponse:
     return client.post("/update/confirm", data={"page": page, "ayah": ayah})
 
 
+def complete(client: FlaskClient) -> TestResponse:
+    """Press the "Khatma completed" button on Today."""
+    return client.post("/complete")
+
+
+def confirm_complete(client: FlaskClient, number: str) -> TestResponse:
+    """Confirm completing Khatma `number` on the confirmation page."""
+    return client.post("/complete/confirm", data={"khatma_number": number})
+
+
+def read_khatma(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch, number: int, start: date, end: date,
+) -> None:
+    """Read and complete Khatma `number`, from its first update to its completion."""
+    set_date(monkeypatch, start)
+    confirm(client, "1")
+    set_date(monkeypatch, end)
+    confirm(client, "604")
+    assert confirm_complete(client, str(number)).status_code == 302
+
+
 def saved_updates() -> list[tuple[int, int | None, str]]:
     """Return every kept Position update as (page, ayah, date), oldest first."""
     conn = db.get_connection()
@@ -345,6 +366,195 @@ def test_only_the_last_page_is_100_percent(
     assert pages_left in text
 
 
+# --- At Page 604 ---
+
+@pytest.mark.parametrize("ayah", ["", "6"])
+def test_at_page_604_today_offers_only_the_khatma_completed_button(
+    reader: FlaskClient, ayah: str,
+) -> None:
+    confirm(reader, "604", ayah)
+    html = reader.get("/").get_data(as_text=True).split("<main", 1)[1]
+    assert re.findall(r"<button[^>]*>([^<]*)<", html) == ["Khatma completed"]
+    assert "<input" not in html
+    assert "Update your position" not in html
+
+
+@pytest.mark.parametrize("send", [submit, confirm])
+@pytest.mark.parametrize("page", ["604", "603", "1", ""])
+def test_at_page_604_updates_are_rejected(
+    reader: FlaskClient, send: Callable[[FlaskClient, str, str], TestResponse], page: str,
+) -> None:
+    confirm(reader, "604")
+    resp = send(reader, page, "6")
+    assert resp.status_code == 400
+    text = unescape(response_text(resp))
+    assert "You've reached Page 604. Complete this Khatma before saving a new Position." in text
+    assert "lower than" not in text
+    assert len(saved_updates()) == 1
+
+
+def test_save_position_itself_refuses_updates_at_page_604(reader: FlaskClient) -> None:
+    """Covers two confirmations racing each other, which pages alone can't reproduce."""
+    confirm(reader, "604")
+    account_id = db.get_account_by_email("samir@example.com")["id"]
+    assert db.save_position(account_id, 604, 6, date(2026, 3, 5)) is False
+    assert len(saved_updates()) == 1
+
+
+def test_reaching_page_604_does_not_complete_the_khatma(reader: FlaskClient) -> None:
+    confirm(reader, "604")
+    text = page_text(reader, "/")
+    assert "Khatma 1 " in text
+    assert "Page 604 / 604" in text
+    assert "Khatmas completed 0" in text
+    assert "You haven't completed a Khatma yet." in page_text(reader, "/khatmas")
+
+
+# --- Completing a Khatma ---
+
+TOO_EARLY = "You can complete a Khatma only once your Position is Page 604."
+
+
+def test_khatma_completed_button_asks_for_confirmation(reader: FlaskClient) -> None:
+    confirm(reader, "604")
+    resp = complete(reader)
+    assert resp.status_code == 200
+    assert "Khatma 1 " in response_text(resp)
+    html = resp.get_data(as_text=True)
+    assert 'action="/complete/confirm"' in html
+    assert 'name="khatma_number" value="1"' in html
+    cancel_path = re.search(r'href="([^"]*)"[^>]*>Cancel<', html).group(1)
+    text = page_text(reader, cancel_path)
+    assert "Page 604 / 604" in text
+    assert "Khatmas completed 0" in text
+
+
+def test_completing_shows_the_khatma_and_its_duration_on_khatmas(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_date(monkeypatch, date(2026, 2, 27))
+    confirm(reader, "300")
+    set_date(monkeypatch, date(2026, 3, 5))
+    confirm(reader, "604", "6")
+    set_date(monkeypatch, date(2026, 3, 8))  # completed later than Page 604 was reached
+    resp = confirm_complete(reader, "1")
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == "/khatmas"
+    text = page_text(reader, "/khatmas")
+    assert "Khatma 1 completed. Duration: 10 days." in text
+    assert "Khatma 1 27 Feb 2026 8 Mar 2026 10 days" in text
+    assert "1 Khatmas completed" in text
+    assert "You haven't completed a Khatma yet." not in text
+    # The message is for that moment only; the Khatma stays in the list.
+    assert "Duration: 10 days." not in page_text(reader, "/khatmas")
+
+
+def test_starting_and_completing_on_the_same_day_is_a_duration_of_1(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 5))
+    text = page_text(reader, "/khatmas")
+    assert "Duration: 1 day." in text
+    assert text.endswith("Khatma 1 5 Mar 2026 5 Mar 2026 1 day")
+
+
+@pytest.mark.parametrize("page", [None, "1", "603"])
+def test_a_khatma_cannot_be_completed_before_page_604(
+    reader: FlaskClient, page: str | None,
+) -> None:
+    if page:
+        confirm(reader, page)
+    for resp in [complete(reader), confirm_complete(reader, "1")]:
+        assert resp.status_code == 400
+        assert TOO_EARLY in response_text(resp)
+    text = page_text(reader, "/")
+    assert "Khatma 1 " in text
+    assert f"Page {page or 0} / 604" in text
+    assert "Khatmas completed 0" in text
+
+
+@pytest.mark.parametrize("number", ["", "abc", "0", "-1", "2", "9" * 5000])
+def test_completing_is_rejected_unless_it_names_the_current_khatma(
+    reader: FlaskClient, number: str,
+) -> None:
+    confirm(reader, "604")
+    assert confirm_complete(reader, number).status_code == 400
+    assert reader.post("/complete/confirm").status_code == 400
+    assert "Khatmas completed 0" in page_text(reader, "/")
+
+
+def test_confirming_twice_completes_only_one_khatma(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    set_date(monkeypatch, date(2026, 3, 9))
+    resp = confirm_complete(reader, "1")
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == "/khatmas"
+    text = page_text(reader, "/khatmas")
+    assert "1 Khatmas completed" in text
+    assert "Khatma 1 5 Mar 2026 8 Mar 2026 4 days" in text
+
+
+def test_an_outdated_confirmation_does_not_complete_the_next_khatma(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    confirm(reader, "604")
+    confirm_complete(reader, "1")
+    text = page_text(reader, "/")
+    assert "Khatma 2 " in text
+    assert "Khatmas completed 1" in text
+
+
+# --- The next Khatma ---
+
+def test_next_khatma_has_not_started_until_its_first_update(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    for path in ["/", "/progress"]:
+        text = page_text(reader, path)
+        assert "Khatma 2 " in text
+        assert "Page 0 / 604" in text
+        assert "Not started yet · 0% through" in text
+        assert "Juz" not in text
+    assert "Khatmas completed 1" in page_text(reader, "/")
+    assert "1 Khatmas completed" in page_text(reader, "/progress")
+    assert "Update your position" in page_text(reader, "/")
+    text = page_text(reader, "/khatmas")
+    assert "0/604 Position" in text
+    assert "Not started yet This khatma started" in text
+
+
+@pytest.mark.parametrize("start, started, duration", [
+    (date(2026, 3, 8), "8 Mar 2026", "13 days"),
+    (date(2026, 3, 15), "15 Mar 2026", "6 days"),
+])
+def test_next_khatma_starts_on_the_day_of_its_first_update(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+    start: date, started: str, duration: str,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    set_date(monkeypatch, start)
+    confirm(reader, "20")
+    today = page_text(reader, "/")
+    assert "Khatma 2 " in today
+    assert "Page 20 / 604" in today
+    assert f"{started} This khatma started" in page_text(reader, "/khatmas")
+
+    set_date(monkeypatch, date(2026, 3, 20))
+    confirm(reader, "604")
+    confirm_complete(reader, "2")
+    text = page_text(reader, "/khatmas")
+    assert "2 Khatmas completed" in text
+    assert (
+        f"Khatma 2 {started} 20 Mar 2026 {duration}"
+        " Khatma 1 5 Mar 2026 8 Mar 2026 4 days"
+    ) in text
+    assert "Khatma 3 " in page_text(reader, "/")
+
+
 # --- Access ---
 
 def test_a_reader_never_sees_another_readers_position(reader: FlaskClient) -> None:
@@ -370,6 +580,33 @@ def test_logged_out_visitors_are_sent_to_login_and_nothing_is_saved(
     assert resp.status_code == 302
     assert resp.headers["Location"] == "/login"
     assert saved_updates() == []
+
+
+def test_a_reader_never_sees_another_readers_completed_khatmas(
+    reader: FlaskClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_khatma(reader, monkeypatch, 1, date(2026, 3, 5), date(2026, 3, 8))
+    reader.post("/logout")
+    register(reader, "Maryam", "maryam@example.com")
+    assert "Khatma 1 " in page_text(reader, "/")
+    assert "Khatmas completed 0" in page_text(reader, "/")
+    assert "0 Khatmas completed" in page_text(reader, "/progress")
+    text = page_text(reader, "/khatmas")
+    assert "0 Khatmas completed" in text
+    assert "You haven't completed a Khatma yet." in text
+    assert "8 Mar 2026" not in text
+
+
+def test_logged_out_visitors_cannot_complete_a_khatma(reader: FlaskClient) -> None:
+    confirm(reader, "604")
+    reader.post("/logout")
+    for resp in [complete(reader), confirm_complete(reader, "1")]:
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/login"
+    login(reader, "samir@example.com")
+    text = page_text(reader, "/")
+    assert "Page 604 / 604" in text
+    assert "Khatmas completed 0" in text
 
 
 def test_accounts_from_before_reading_tracking_keep_working(reader: FlaskClient) -> None:

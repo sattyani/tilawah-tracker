@@ -10,6 +10,8 @@ from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "tilawah.db"
 
+MUSHAF_PAGES = 604
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -124,7 +126,8 @@ def get_current_khatma(account_id: int) -> sqlite3.Row | None:
 def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bool:
     """Save a Position update, starting the Khatma if this is its first one.
 
-    Return False, saving nothing, if the Page is lower than the current one.
+    Return False, saving nothing, if the Page is lower than the current one or the
+    Khatma has already reached the last Page.
     """
     conn = get_connection()
     try:
@@ -134,10 +137,12 @@ def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bo
             khatma = _select_current_khatma(conn, account_id)
             if khatma is None:
                 khatma_id = conn.execute(
-                    "INSERT INTO khatmas (account_id, number, started_on) VALUES (?, 1, ?)",
-                    (account_id, day.isoformat()),
+                    "INSERT INTO khatmas (account_id, number, started_on)"
+                    " SELECT ?, COALESCE(MAX(number), 0) + 1, ?"
+                    " FROM khatmas WHERE account_id = ?",
+                    (account_id, day.isoformat(), account_id),
                 ).lastrowid
-            elif page < khatma["page"]:
+            elif page < khatma["page"] or khatma["page"] == MUSHAF_PAGES:
                 return False
             else:
                 khatma_id = khatma["id"]
@@ -147,5 +152,46 @@ def save_position(account_id: int, page: int, ayah: int | None, day: date) -> bo
                 (khatma_id, page, ayah, day.isoformat()),
             )
             return True
+    finally:
+        conn.close()
+
+
+def complete_khatma(account_id: int, number: int, day: date) -> bool:
+    """Complete the account's current Khatma on `day`.
+
+    Return False, changing nothing, unless Khatma `number` is the current one and
+    has reached the last Page.
+    """
+    conn = get_connection()
+    try:
+        with conn:
+            # Lock before reading, so the Khatma can't be completed twice.
+            conn.execute("BEGIN IMMEDIATE")
+            khatma = _select_current_khatma(conn, account_id)
+            if (
+                khatma is None
+                or khatma["number"] != number
+                or khatma["page"] != MUSHAF_PAGES
+            ):
+                return False
+            conn.execute(
+                "UPDATE khatmas SET completed_on = ? WHERE id = ?",
+                (day.isoformat(), khatma["id"]),
+            )
+            return True
+    finally:
+        conn.close()
+
+
+def get_completed_khatmas(account_id: int) -> list[sqlite3.Row]:
+    """Return the account's completed Khatmas, newest first."""
+    conn = get_connection()
+    try:
+        return conn.execute(
+            "SELECT number, started_on, completed_on FROM khatmas"
+            " WHERE account_id = ? AND completed_on IS NOT NULL"
+            " ORDER BY number DESC",
+            (account_id,),
+        ).fetchall()
     finally:
         conn.close()

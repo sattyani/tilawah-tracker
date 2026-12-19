@@ -17,15 +17,26 @@
     </div>
   </section>
 
-  <!-- Update position -->
   <section class="card">
+    {% if progress.position == progress.total_pages %}
+    <!-- Complete the Khatma -->
+    <h2 class="card-title">You've reached the last Page</h2>
+    <p class="hint">Complete this Khatma to begin the next one.</p>
+    {% else %}
+    <!-- Update position -->
     <h2 class="card-title">Update your position</h2>
     <p class="hint">Enter the last Page you reached. If you stopped partway, add the number of the Ayah too.</p>
+    {% endif %}
     {% if errors %}
       <ul class="form-errors">
         {% for error in errors %}<li>{{ error }}</li>{% endfor %}
       </ul>
     {% endif %}
+    {% if progress.position == progress.total_pages %}
+    <form method="post" action="{{ url_for('complete') }}">
+      <button class="btn" type="submit">Khatma completed</button>
+    </form>
+    {% else %}
     <form method="post" action="{{ url_for('update') }}">
       <label>Last Page reached
         <input type="number" name="page" placeholder="e.g. 150" value="{{ page }}" min="1" max="{{ progress.total_pages }}" required>
@@ -35,5 +46,6 @@
       </label>
       <button class="btn" type="submit">Save position</button>
     </form>
+    {% endif %}
   </section>
 {% endblock %}

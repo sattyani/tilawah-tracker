@@ -162,3 +162,7 @@ form input:focus { outline: none; border-color: var(--amber);
   background: #fdecea; border: 1px solid #f5c2bd; border-radius: 10px;
   color: #a1281c; font-size: 14px; }
 .form-errors li + li { margin-top: 4px; }
+
+/* Shown once on Khatmas, right after completing one */
+.notice { margin: 0 0 18px; padding: 12px 16px; background: var(--amber-soft);
+  border-radius: 10px; color: var(--navy); font-weight: 600; }

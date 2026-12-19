@@ -2,6 +2,9 @@
 {% block title %}Khatmas · Tilawah Tracker{% endblock %}
 
 {% block content %}
+  {% for message in get_flashed_messages() %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
   <section class="card">
     <span class="eyebrow">Overview</span>
     <div class="tiles">
@@ -14,6 +17,24 @@
 
   <section class="card">
     <span class="eyebrow">Completed khatmas</span>
-    <p class="subline">You haven't completed a Khatma yet.</p>
+    {% if completed %}
+      <table class="log">
+        <thead>
+          <tr><th>Khatma</th><th>Started</th><th>Completed</th><th>Duration</th></tr>
+        </thead>
+        <tbody>
+          {% for khatma in completed %}
+            <tr>
+              <td class="num">Khatma {{ khatma.number }}</td>
+              <td>{{ khatma.started_on }}</td>
+              <td>{{ khatma.completed_on }}</td>
+              <td>{{ khatma.duration }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="subline">You haven't completed a Khatma yet.</p>
+    {% endif %}
   </section>
 {% endblock %}
